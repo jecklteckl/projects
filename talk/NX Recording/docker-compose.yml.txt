@@ -1,0 +1,91 @@
+# Docker Compose NextCloud
+
+volumes:
+  nextcloud:
+  db:
+
+services:
+  db:
+    image: mariadb:10.6
+    restart: always
+    command: --transaction-isolation=READ-COMMITTED --log-bin=binlog --binlog-format=ROW
+    volumes:
+      - db:/var/lib/mysql
+    environment:
+      - MYSQL_ROOT_PASSWORD=${MYSQL_ROOT_PASSWORD}
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+    networks:
+      - nxnetwork_yt
+      
+   app:
+    image: nextcloud:latest
+    restart: always
+    ports:
+      - 8090:80
+    links:
+      - db
+    volumes:
+      - nextcloud:/var/www/html
+    environment:
+      - MYSQL_PASSWORD=${MYSQL_PASSWORD}
+      - MYSQL_DATABASE=nextcloud
+      - MYSQL_USER=nextcloud
+      - MYSQL_HOST=db
+    networks:
+      - nxnetwork_yt
+
+networks:
+  nxnetwork_yt:
+    driver: bridge
+
+
+# Docker Compose File HPB
+
+services:
+	nc-talk:
+    image: nextcloud/aio-talk:latest
+    container_name: talk_hpb
+    hostname: hpb_yt
+    restart: unless-stopped
+    init: true
+    ports:
+      - 3478:3478/tcp #TURN TCP
+      - 3478:3478/udp #TURN UDP
+      - 8081:8081/tcp #Signaling
+    environment:
+      - NC_DOMAIN=cloud.yourdomain.tld
+      - TALK_HOST=signaling.yourdomain.tld
+      - TURN_SECRET=${TURN_SECRET}
+      - SIGNALING_SECRET=${SIGNALING_SECRET}
+      - TZ=Europe/Berlin
+      - TALK_PORT=3478
+      - INTERNAL_SECRET=${INTERNAL_SECRET}
+    networks:
+      - nxnetwork_yt_2
+      
+ networks:
+  nxnetwork_yt_2:
+    driver: bridge
+
+# Docker Compose File Recording Backend
+services:
+	nextcloud-talk-recording:
+    build:
+      context: ./nextcloud-talk-recording
+      dockerfile: docker-compose/Dockerfile
+    init: true
+    shm_size: "2gb"
+    restart: on-failure
+    container_name: recording
+    ports:
+      - "8000:8000"
+    volumes:
+      - ./nextcloud-talk-recording/server.conf:/etc/nextcloud-talk-recording/server.conf:ro
+    networks:
+      - nxnetwork_yt_3
+      
+  networks:
+  nxnetwork_yt_3:
+    driver: bridge

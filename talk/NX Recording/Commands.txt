@@ -1,0 +1,63 @@
+# Commands from this video
+# HPB
+mkdir /docker/hpb
+cd /docker/hpb
+vim docker-compose.yml
+
+export TURN_SECRET=$(openssl rand -hex 16)
+echo "TURN_SECRET=$TURN_SECRET" >> .env
+
+export SIGNALING_SECRET=$(openssl rand -hex 16)
+echo "SIGNALING_SECRET=$SIGNALING_SECRET" >> .env
+
+export INTERNAL_SECRET=$(openssl rand -hex 16)
+echo "INTERNAL_SECRET=$INTERNAL_SECRET" >> .env
+
+export RECORDING_SECRET=$(openssl rand -hex 16)
+echo "RECORDING_SECRET=$RECORDING_SECRET" >> .env
+
+docker compose up -d
+
+cd /etc/nginx/sites-available
+vim signaling_domain_com
+cd ../sites-enables
+ln -s ../sites-available/signaling_domain_com
+nginx -t
+certbot --nginx -d signaling.domain.com
+
+vim signaling_domain_com
+location /standalone-signaling/ {
+            proxy_pass http://localhost:8081;
+            proxy_set_header Host $host;
+            proxy_http_version 1.1;
+            proxy_set_header Upgrade $http_upgrade;
+            proxy_set_header Connection "Upgrade";
+        }
+        
+nginx -t
+systemctl reload nginx
+
+'overwriteprotocol' => 'https',
+
+git clone https://github.com/nextcloud/nextcloud-talk-recording.git
+cd nextcloud-talk-recording
+cp server.conf.in server.conf
+vim server.conf
+cd docker-compose
+vim Dockerfile
+RUN printf 'Acquire::ForceIPv4 "true";\nAcquire::Retries "5";\n' > /etc/apt/apt.conf.d/99force-ipv4
+
+cd ../..
+vim docker-compose.yml
+
+docker compose build
+
+cd /etc/nginx/sites-available
+vim rec_domain_com
+cd ../sites-enabled/
+ln -s ../sites-available/rec_domain_com
+nginx -t
+certbot --nginx -d rec.domain.com
+
+cd /docker/recording
+docker compose up -d
