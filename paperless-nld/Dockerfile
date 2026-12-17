@@ -1,5 +1,5 @@
 # THIS IS THE ONE
-FROM ghcr.io/paperless-ngx/paperless-ngx:3.5
+FROM ghcr.io/paperless-ngx/paperless-ngx:latest
 
 USER root
 RUN apt-get update \
